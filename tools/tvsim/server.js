@@ -12,6 +12,7 @@
 const http = require('http');
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = +arg('--port', 8090), CHAOS = process.argv.includes('--chaos'), HANG = process.argv.includes('--hang');   // --hang: videos never send data (TV player stuck on loading)
+const STALL = process.argv.includes('--stall'), stalled = {};   // --stall: drama videos stop sending halfway, the first time each is opened
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const counts = {};
 
@@ -26,7 +27,7 @@ function drama(i) {
 }
 function video(id, ep) {
   return { id: String(id), desc: 'Video ' + id, author: { uniqueId: 'user' + (id % 50), nickname: 'User ' + (id % 50) },
-    video: { duration: 30, cover: svgCover('V' + id, id % 360), PlayAddrStruct: { UrlList: ['http://127.0.0.1:' + PORT + '/aweme/v1/play/?video_id=' + id] } },
+    video: { duration: 30, subtitleInfos: ep && ep % 5 !== 0 ? [{ LanguageCodeName: 'fil-PH', Format: 'webvtt', Url: '/mock/sub.vtt?l=fil' }, { LanguageCodeName: 'eng-US', Format: 'webvtt', Url: '/mock/sub.vtt?l=eng' }] : [], cover: svgCover('V' + id, id % 360), PlayAddrStruct: { UrlList: ['http://127.0.0.1:' + PORT + '/aweme/v1/play/?video_id=' + id] } },
     dramaInfo: ep ? undefined : (id % 10 === 0 ? drama(id % 97) : undefined), episodeNumber: ep };
 }
 
@@ -76,7 +77,24 @@ http.createServer((req, res) => {
     return res.end('<!doctype html><body style="margin:0;height:100vh;background:#111"><div id="app"><div role="dialog" style="position:fixed;left:200px;top:100px;width:600px;height:400px;background:#333;color:#fff">Dialog without a close button</div></div>' +
       '<script>window.escSeen=0;addEventListener("keydown",function(e){if(e.keyCode===27)window.escSeen++;});</script></body>');
   }
+  if (u.pathname === '/foryou') {                              // full-site stand-in: For You with TikTok's Dec 2026 structure
+    const art = (i, x) => '<article class="css-a" data-e2e="recommend-list-item-container" id="one-column-item-' + i + '"><div data-e2e="anchoring-ambient"><section data-e2e="feed-video">' + x + '</section></div></article>';
+    const vid = (i) => '<video muted loop src="/aweme/v1/play/?video_id=' + i + '" style="width:100%;height:600px"></video>';
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    return res.end('<!doctype html><style>body{margin:0;background:#000;color:#fff}.row{display:flex}.side{width:240px;flex:0 0 240px}.nav{position:fixed;top:0;left:0;width:240px;height:100vh;background:#222}.nav a{display:block;height:40px}' +
+      'main{position:relative;flex:1}.pad{padding:16px;height:100vh;box-sizing:border-box}#column-list-container{height:calc(100vh - 32px);overflow-y:scroll}article{height:calc(100vh - 32px);border-radius:16px;overflow:hidden}</style>' +
+      '<div id="app"><div class="row css-z"><div class="side css-x"><div class="nav css-y"><div style="height:110px"></div><h2><a data-e2e="nav-foryou" href="/foryou">For You</a></h2><h2><a data-e2e="nav-explore" href="/explore">Explore</a></h2></div></div>' +
+      '<main id="main-content-homepage_hot" class="css-m"><div class="pad css-p"><div id="column-list-container">' + art(0, vid(1)) + art(1, '<div data-e2e="anchoring-live-frame"><a href="/@x/live?a=1">Click to watch LIVE</a></div>') +
+      art(2, vid(2)) + art(3, '<div style="padding-top:300px"><p class="css-e">We\'re having trouble playing this video. Please refresh and try again.</p></div>') + art(4, vid(3)) + '</div></div>' +
+      '<div data-e2e="anchoring-scroll-controls" style="position:absolute;right:40px;top:356px"><button data-e2e="feed-navigation-next">v</button></div></main></div></div>' +
+      '<script>document.querySelector("[data-e2e=feed-navigation-next]").onclick=function(){var l=document.getElementById("column-list-container");l.scrollTop+=l.clientHeight}</script>');
+  }
   if (u.pathname === '/mock/sdk.js') { res.writeHead(200, { 'Content-Type': 'text/javascript' }); return res.end(SDK); }
+  if (u.pathname === '/mock/sub.vtt') {
+    let t = 'WEBVTT\n\n\n';
+    for (let i = 0; i < 60; i++) t += '00:00:' + String(i).padStart(2, '0') + '.000 --> 00:00:' + String(i).padStart(2, '0') + '.900\n' + u.searchParams.get('l') + ' <i>line</i> ' + i + ' &lt;b&gt;\nsecond row\n\n';
+    res.writeHead(200, { 'Content-Type': 'text/vtt' }); return res.end(t);
+  }
   if (u.pathname === '/__counts') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(counts)); }
   if (u.pathname.startsWith('/aweme/') && HANG) return;        // never answer
   if (u.pathname.startsWith('/aweme/')) {                    // test clips (tools/tvsim/make_media.sh), with Range support
@@ -84,6 +102,11 @@ http.createServer((req, res) => {
     if (!require('fs').existsSync(f)) { res.writeHead(404); return res.end(); }
     const data = require('fs').readFileSync(f), m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
     if (!m) { res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': data.length, 'Accept-Ranges': 'bytes' }); return res.end(data); }
+    if (STALL && id > 100000 && !stalled[id]) {
+      stalled[id] = 1;
+      res.writeHead(206, { 'Content-Type': 'video/mp4', 'Content-Range': 'bytes 0-' + (data.length - 1) + '/' + data.length, 'Content-Length': data.length, 'Accept-Ranges': 'bytes' });
+      return res.write(data.slice(0, data.length >> 1));       // ...and nothing more
+    }
     const a = m[1] ? +m[1] : 0, b = m[2] ? +m[2] : data.length - 1;
     res.writeHead(206, { 'Content-Type': 'video/mp4', 'Content-Range': 'bytes ' + a + '-' + b + '/' + data.length, 'Content-Length': b - a + 1, 'Accept-Ranges': 'bytes' });
     return res.end(data.slice(a, b + 1));

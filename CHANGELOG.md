@@ -2,6 +2,28 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.7.0]
+### Added
+- **Subtitles for short dramas** in TV mode: TikTok's own captions (mostly auto-generated), drawn over the video when an
+  episode has them. Off by default (many dramas have subtitles in the picture already); on/off with the yellow button, a click on the label in the player, or the Subtitles tile on home.
+- Full TikTok: **sound is on by default** (TikTok starts muted) and your mute choice is remembered; a short guide to the
+  remote's buttons shows the first few times.
+### Fixed
+- **Full TikTok works with the site's new code.** TikTok replaced its readable class names with random codes, which broke
+  the full-screen look, the pop-out menu, and skipping LIVE previews and failed videos. These now use IDs and labels.
+  Videos no longer hang at 0:00 for 10s and more: TikTok now forces its MediaSource player, which is switched off again.
+  A LIVE preview whose stream failed is skipped after 3s instead of 8s.
+- **Finished dramas leave Continue watching.** They show "Watched ✓" in the lists and offer "Watch again".
+- **Missing pictures in Continue watching.** TikTok's picture links expire after about two days; the app now fetches a
+  fresh one when a picture fails, and saves it.
+- **A video that freezes mid-way reconnects** at the same spot after 12s (up to 3 times, then OK retries). OK on a failed
+  episode also continues where it stopped, with fresh video links.
+- **An episode carries on when you come back** from another app, unless you had paused it or left it with Back. The TV
+  often closes the app when another one opens; within 10 minutes the next start reopens that episode at its spot.
+- **No wait between episode 30 and 31** (60/61…): the next batch of episodes loads while the current one plays.
+### QA
+- `tools/tvsim/feature_test.py` (TV mode) and `fullsite_test.py` (full site) cover this offline.
+
 ## [2.6.4]
 ### Fixed
 - **"More like this" now actually matches the drama you opened.** 2.6.3 asked TikTok's recommend API
