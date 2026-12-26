@@ -97,6 +97,9 @@ wheel scrolls the home screen.
 | Back | Press twice to exit | Back to the drama page / home |
 | Red | Reload | Reload |
 
+In TV mode, **Yellow** turns subtitles on or off while a drama plays (TikTok's own captions, when an episode has them;
+off by default because many dramas have subtitles in the picture already).
+
 ### Full TikTok website
 
 | Button | Action |
@@ -110,9 +113,6 @@ wheel scrolls the home screen.
 | Back | Close dialog → go back; on For You: open the menu, Back again exits |
 
 When a dialog (login, comments…) is open, the arrow keys move focus between its buttons and fields, and OK clicks.
-In TV mode, **Yellow** turns subtitles on or off while a drama plays (TikTok's own captions, when an episode has them;
-off by default because many dramas have subtitles in the picture already).
-
 The Magic Remote pointer works for clicking and scrolling everywhere.
 
 For You and Following look like the phone app: the video fills the screen and the menu is hidden. Move the pointer
